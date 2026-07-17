@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Mini Minecraft</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:#000;
+font-family:Arial;
+}
+
+canvas{
+display:block;
+}
+
+#ui{
+position:absolute;
+top:10px;
+left:10px;
+color:white;
+z-index:5;
+text-shadow:2px 2px #000;
+}
+
+#cross{
+position:absolute;
+top:50%;
+left:50%;
+color:white;
+font-size:30px;
+z-index:5;
+}
+
+#hotbar{
+position:absolute;
+bottom:15px;
+left:50%;
+transform:translateX(-50%);
+display:flex;
+gap:5px;
+z-index:5;
+}
+
+.slot{
+width:45px;
+height:45px;
+background:#555;
+border:2px solid white;
+color:white;
+font-size:22px;
+text-align:center;
+line-height:45px;
+}
+
+.active{
+border-color:yellow;
+}
+
+#inv{
+display:none;
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+background:#333;
+padding:20px;
+z-index:10;
+color:white;
+}
+
+.item{
+display:inline-block;
+width:45px;
+height:45px;
+background:#777;
+margin:3px;
+text-align:center;
+line-height:45px;
+font-size:20px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+❤️ 20<br>
+🍖 20<br>
+Блок: <span id="block">grass</span>
+</div>
+
+<div id="cross">+</div>
+
+<div id="inv">
+<h3>Инвентарь</h3>
+<div id="items"></div>
+</div>
+
+<div id="hotbar">
+<div class="slot active">🌱</div>
+<div class="slot">🟫</div>
+<div class="slot">🪨</div>
+<div class="slot">🪵</div>
+<div class="slot">🍃</div>
+<div class="slot">💧</div>
+<div class="slot">🔥</div>
+<div class="slot">⛏</div>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160/build/three.min.js"></script>
+
+<script>
+
+
+const scene =
+new THREE.Scene();
+
+scene.background =
+new THREE.Color(0x87ceeb);
+
+
+
+const camera =
+new THREE.PerspectiveCamera(
+75,
+innerWidth/innerHeight,
+0.1,
+500
+);
+
+
+
+const renderer =
+new THREE.WebGLRenderer({
+antialias:true
+});
+
+
+renderer.setSize(
+innerWidth,
+innerHeight
+);
+
+
+document.body.appendChild(
+renderer.domElement
+);
+
+
+
+const light =
+new THREE.DirectionalLight(
+0xffffff,
+1
+);
+
+light.position.set(
+10,20,10
+);
+
+scene.add(light);
+
+scene.add(
+new THREE.AmbientLight(
+0xffffff,
+0.5
+)
+);
+
+
+
+camera.position.set(
+0,5,8
+);
+
+
+
+const cube =
+new THREE.BoxGeometry(
+1,1,1
+);
+
+
+
+const materials={
+
+grass:
+new THREE.MeshLambertMaterial({
+color:0x55aa33
+}),
+
+dirt:
+new THREE.MeshLambertMaterial({
+color:0x8b4513
+}),
+
+stone:
+new THREE.MeshLambertMaterial({
+color:0x777777
+}),
+
+wood:
+new THREE.MeshLambertMaterial({
+color:0x996633
+}),
+
+leaf:
+new THREE.MeshLambertMaterial({
+color:0x228822
+}),
+
+water:
+new THREE.MeshLambertMaterial({
+color:0x0066ff,
+transparent:true,
+opacity:.5
+})
+
+};
+
+
+
+let blocks={};
+
+
+
+function addBlock(x,y,z,type){
+
+let b =
+new THREE.Mesh(
+cube,
+materials[type]
+);
+
+b.position.set(
+x,y,z
+);
+
+scene.add(b);
+
+
+blocks[
+`${x},${y},${z}`
+]={
+mesh:b,
+type:type
+};
+
+}
+
+
+// земля
+
+for(let x=-12;x<=12;x++){
+
+for(let z=-12;z<=12;z++){
+
+
+addBlock(x,0,z,"dirt");
+
+addBlock(x,1,z,"grass");
+
+
+// деревья
+
+if(Math.random()<0.07){
+
+addBlock(x,2,z,"wood");
+
+addBlock(x,3,z,"wood");
+
+
+for(let a=-1;a<=1;a++){
+
+for(let c=-1;c<=1;c++){
+
+addBlock(
+x+a,
+4,
+z+c,
+"leaf"
+);
+
+}
+
+}
+
+}
+
+
+}
+
+}
+  
+// =======================
+// FPS УПРАВЛЕНИЕ
+// =======================
+
+let keys={};
+
+
+document.addEventListener(
+"keydown",
+e=>{
+
+keys[e.code]=true;
+
+
+// выбор слота
+
+if(e.code.startsWith("Digit")){
+
+let n=
+Number(e.code.replace("Digit",""));
+
+if(n>=1 && n<=8){
+
+selectedSlot=n-1;
+
+updateHotbar();
+
+}
+
+}
+
+
+// инвентарь
+
+if(e.code=="KeyE"){
+
+let inv=
+document.getElementById("inv");
+
+inv.style.display =
+inv.style.display=="block"?
+"none":
+"block";
+
+}
+
+});
+
+
+
+document.addEventListener(
+"keyup",
+e=>{
+
+keys[e.code]=false;
+
+});
+
+
+
+function movePlayer(){
+
+
+let speed=0.12;
+
+
+if(keys.KeyW)
+camera.translateZ(-speed);
+
+
+if(keys.KeyS)
+camera.translateZ(speed);
+
+
+if(keys.KeyA)
+camera.translateX(-speed);
+
+
+if(keys.KeyD)
+camera.translateX(speed);
+
+
+}
+
+
+
+
+// =======================
+// МЫШЬ FPS
+// =======================
+
+
+let mouseLock=false;
+
+
+document.body.onclick=()=>{
+
+document.body.requestPointerLock();
+
+};
+
+
+
+document.addEventListener(
+"pointerlockchange",
+()=>{
+
+mouseLock=
+document.pointerLockElement!=null;
+
+});
+
+
+
+document.addEventListener(
+"mousemove",
+e=>{
+
+if(mouseLock){
+
+
+camera.rotation.y -=
+e.movementX*0.002;
+
+
+camera.rotation.x -=
+e.movementY*0.002;
+
+
+if(camera.rotation.x>1.5)
+camera.rotation.x=1.5;
+
+
+if(camera.rotation.x<-1.5)
+camera.rotation.x=-1.5;
+
+
+}
+
+});
+
+
+
+
+
+
+// =======================
+// ХОТБАР
+// =======================
+
+
+let selectedSlot=0;
+
+
+let slotBlocks=[
+
+"grass",
+"dirt",
+"stone",
+"wood",
+"leaf",
+"water",
+"wood",
+"stone"
+
+];
+
+
+
+function updateHotbar(){
+
+let slots=
+document.querySelectorAll(
+".slot"
+);
+
+
+slots.forEach(
+(s,i)=>{
+
+s.classList.remove(
+"active"
+);
+
+if(i==selectedSlot)
+s.classList.add(
+"active"
+);
+
+});
+
+
+document.getElementById(
+"block"
+).innerHTML=
+slotBlocks[selectedSlot];
+
+}
+
+
+
+
+
+
+
+// =======================
+// ЛОМАНИЕ И УСТАНОВКА
+// =======================
+
+
+let ray =
+new THREE.Raycaster();
+
+
+
+document.addEventListener(
+"mousedown",
+e=>{
+
+
+ray.setFromCamera(
+{
+x:0,
+y:0
+},
+camera
+);
+
+
+
+let hit =
+ray.intersectObjects(
+Object.values(blocks)
+.map(b=>b.mesh)
+);
+
+
+
+if(hit.length){
+
+
+let obj=
+hit[0].object;
+
+
+let pos=
+obj.position;
+
+
+
+// ЛКМ ломает
+
+if(e.button==0){
+
+
+scene.remove(obj);
+
+
+delete blocks[
+`${pos.x},${pos.y},${pos.z}`
+];
+
+
+}
+
+
+
+
+// ПКМ ставит
+
+if(e.button==2){
+
+
+let normal=
+hit[0].face.normal;
+
+
+addBlock(
+
+pos.x+normal.x,
+
+pos.y+normal.y,
+
+pos.z+normal.z,
+
+slotBlocks[selectedSlot]
+
+);
+
+
+}
+
+
+}
+
+
+});
+
+
+
+document.oncontextmenu=
+()=>false;
+  
+// =======================
+// ИНВЕНТАРЬ
+// =======================
+
+
+let inventory=[
+
+"🌱",
+"🟫",
+"🪨",
+"🪵",
+"🍃",
+"💧",
+"🔥",
+"⛏"
+
+];
+
+
+function drawInventory(){
+
+let box=
+document.getElementById("items");
+
+
+box.innerHTML="";
+
+
+inventory.forEach(item=>{
+
+let d=
+document.createElement("div");
+
+d.className="item";
+
+d.innerHTML=item;
+
+box.appendChild(d);
+
+});
+
+
+}
+
+
+drawInventory();
+
+
+
+
+
+// =======================
+// СОХРАНЕНИЕ МИРА
+// =======================
+
+
+function saveWorld(){
+
+
+let data=[];
+
+
+for(let id in blocks){
+
+
+let b=blocks[id];
+
+
+data.push({
+
+x:b.mesh.position.x,
+
+y:b.mesh.position.y,
+
+z:b.mesh.position.z,
+
+type:b.type
+
+});
+
+
+}
+
+
+
+localStorage.setItem(
+"MiniMinecraftWorld",
+JSON.stringify(data)
+);
+
+
+
+}
+
+
+
+setInterval(
+saveWorld,
+5000
+);
+
+
+
+
+
+
+// =======================
+// ДЕНЬ И НОЧЬ
+// =======================
+
+
+let time=0;
+
+
+function dayNight(){
+
+
+time+=0.002;
+
+
+light.position.x=
+Math.sin(time)*20;
+
+
+light.position.z=
+Math.cos(time)*20;
+
+
+
+if(Math.sin(time)<0){
+
+
+scene.background =
+new THREE.Color(
+0x050520
+);
+
+
+}else{
+
+
+scene.background =
+new THREE.Color(
+0x87ceeb
+);
+
+
+}
+
+
+
+}
+
+
+
+
+
+// =======================
+// ЗАПУСК ИГРЫ
+// =======================
+
+
+function animate(){
+
+
+requestAnimationFrame(
+animate
+);
+
+
+
+movePlayer();
+
+
+dayNight();
+
+
+
+renderer.render(
+scene,
+camera
+);
+
+
+
+}
+
+
+animate();
+
+
+
+
+
+// =======================
+// АДАПТАЦИЯ ЭКРАНА
+// =======================
+
+
+window.onresize=()=>{
+
+
+camera.aspect =
+innerWidth/innerHeight;
+
+
+camera.updateProjectionMatrix();
+
+
+
+renderer.setSize(
+innerWidth,
+innerHeight
+);
+
+
+
+};
+
+
+</script>
+
+</body>
+</html>
